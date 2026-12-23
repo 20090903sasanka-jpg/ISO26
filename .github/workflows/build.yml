@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project (unzip if needed)
+        run: |
+          shopt -s nullglob
+          find_project() { find . -name settings.gradle -not -path './.git/*' | head -n 1; }
+          if [ -z "$(find_project)" ]; then
+            for z in *.zip; do unzip -o -q "$z" -d unzipped; done
+          fi
+          FILE="$(find_project)"
+          if [ -z "$FILE" ]; then
+            echo "::error::settings.gradle not found. Upload GlassLauncher-v2.zip to the repository."
+            exit 1
+          fi
+          echo "PROJECT=$(dirname "$FILE")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        run: gradle -p "$PROJECT" assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassLauncher-apk
+          path: ${{ env.PROJECT }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
